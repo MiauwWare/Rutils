@@ -1,0 +1,59 @@
+name: Publish NuGet package
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'Rutils/**'
+      - '.github/workflows/publish-nuget.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore Rutils/Rutils.csproj
+
+      - name: Build
+        run: dotnet build Rutils/Rutils.csproj --configuration Release --no-restore
+
+      - name: Compute package version
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content "Rutils/Rutils.csproj"
+          $baseVersion = $proj.Project.PropertyGroup.Version
+          if (-not $baseVersion) {
+            throw "Version was not found in Rutils/Rutils.csproj"
+          }
+          $packageVersion = "$baseVersion-ci.$env:GITHUB_RUN_NUMBER"
+          "PACKAGE_VERSION=$packageVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Pack
+        run: |
+          dotnet pack Rutils/Rutils.csproj \
+            --configuration Release \
+            --no-build \
+            --output artifacts \
+            -p:PackageVersion=${{ env.PACKAGE_VERSION }}
+
+      - name: Publish to NuGet
+        run: |
+          dotnet nuget push "artifacts/*.nupkg" \
+            --api-key "${{ secrets.NUGET_API_KEY }}" \
+            --source "https://api.nuget.org/v3/index.json" \
+            --skip-duplicate
