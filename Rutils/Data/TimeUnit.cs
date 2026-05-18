@@ -1,6 +1,9 @@
 namespace Rutils.Data;
 
 
+using System.Text.Json.Serialization;
+
+
 public enum TimeUnit
 {
     Years,
@@ -18,8 +21,10 @@ public enum TimeUnit
 
 public struct TimeUnitCount
 {
+    [JsonPropertyName("timeUnit")]
     public TimeUnit Unit { get; set; }
     
+    [JsonPropertyName("unitCount")]
     public double Count { get; set; }
 
     public TimeUnitCount() {}
